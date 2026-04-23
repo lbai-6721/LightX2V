@@ -1,4 +1,5 @@
 import argparse
+import time
 
 import cv2
 import torch
@@ -40,6 +41,24 @@ class VideoTensorWriter:
             self.writer.release()
 
 
+def synchronize_device(device):
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    elif device.type == "mps" and hasattr(torch, "mps"):
+        torch.mps.synchronize()
+
+
+def timed_call(label, device, fn):
+    # CUDA/MPS kernels are asynchronous, so synchronize before and after timing.
+    synchronize_device(device)
+    start = time.perf_counter()
+    output = fn()
+    synchronize_device(device)
+    elapsed = time.perf_counter() - start
+    logger.info(f"  {label} time: {elapsed:.4f}s")
+    return output, elapsed
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Encode and decode videos using the TaeHV model for reconstruction")
     parser.add_argument("video_paths", nargs="+", help="Paths to input video files (multiple allowed)")
@@ -48,6 +67,7 @@ if __name__ == "__main__":
     parser.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float32"], help="Data type for model computation (default: bfloat16)")
     parser.add_argument("--model_type", choices=["taew2_1", "taew2_2", "vaew2_1", "vaew2_2"], required=True, help="Type of the model to use (choices: taew2_1, taew2_2)")
     parser.add_argument("--use_lightvae", default=False, action="store_true")
+    parser.add_argument("--warmup_iters", type=int, default=0, help="Encode/decode warmup iterations before measured timing.")
 
     args = parser.parse_args()
     if args.use_lightvae:
@@ -64,7 +84,7 @@ if __name__ == "__main__":
     dtype = dtype_map[args.dtype]
 
     model_args = {"vae_path": args.checkpoint, "dtype": dtype, "device": dev}
-    if args.model_type in "vaew2_1":
+    if args.model_type == "vaew2_1":
         model_args.update({"use_lightvae": args.use_lightvae})
 
     model = model_map[args.model_type](**model_args)
@@ -78,12 +98,34 @@ if __name__ == "__main__":
         video_in = VideoTensorReader(video_path)
         video = torch.stack(list(video_in), 0)[None]  # Add batch dimension
         vid_dev = video.to(dev, dtype).div_(255.0)  # Normalize to [0,1]
-        # Encode
-        vid_enc = model.encode_video(vid_dev)
-        if isinstance(vid_enc, tuple):
-            vid_enc = vid_enc[0]
-        # Decode
-        vid_dec = model.decode_video(vid_enc)
+
+        num_frames = int(video.shape[1])
+
+        with torch.inference_mode():
+            for warmup_idx in range(args.warmup_iters):
+                warmup_enc = model.encode_video(vid_dev)
+                if isinstance(warmup_enc, tuple):
+                    warmup_enc = warmup_enc[0]
+                _ = model.decode_video(warmup_enc)
+                synchronize_device(dev)
+                logger.info(f"  Warmup iteration {warmup_idx + 1}/{args.warmup_iters} finished")
+
+            # Encode
+            vid_enc, encode_time = timed_call("Encode", dev, lambda: model.encode_video(vid_dev))
+            if isinstance(vid_enc, tuple):
+                vid_enc = vid_enc[0]
+
+            # Decode
+            vid_dec, decode_time = timed_call("Decode", dev, lambda: model.decode_video(vid_enc))
+
+        total_time = encode_time + decode_time
+        logger.info(
+            f"  VAE total time: {total_time:.4f}s "
+            f"({encode_time / num_frames * 1000.0:.2f}ms/frame encode, "
+            f"{decode_time / num_frames * 1000.0:.2f}ms/frame decode, "
+            f"{total_time / num_frames * 1000.0:.2f}ms/frame total)"
+        )
+
         # Save reconstructed video
         video_out_path = f"{video_path}.reconstructed_{idx}.mp4"
         frame_size = (vid_dec.shape[-1], vid_dec.shape[-2])

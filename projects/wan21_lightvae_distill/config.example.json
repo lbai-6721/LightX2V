@@ -1,0 +1,62 @@
+{
+  "seed": 42,
+  "output_dir": "save_results/wan21_lightvae_distill",
+  "model": {
+    "teacher_checkpoint": "/path/to/Wan2.1_VAE.pth",
+    "student_init_checkpoint": null,
+    "init_strategy": "slice_teacher",
+    "pruning_rate": 0.75,
+    "z_dim": 16,
+    "teacher_dtype": "bfloat16",
+    "student_dtype": "float32",
+    "export_dtype": "bfloat16",
+    "channels_last_3d": true
+  },
+  "data": {
+    "data_root": "/path/to/your_dataset_root",
+    "manifest": null,
+    "num_frames": 17,
+    "frame_stride": 1,
+    "height": 480,
+    "width": 832,
+    "random_clip": true,
+    "video_extensions": [
+      ".mp4",
+      ".mov",
+      ".mkv",
+      ".avi",
+      ".webm"
+    ]
+  },
+  "train": {
+    "batch_size": 1,
+    "num_workers": 4,
+    "total_steps": 50000,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.01,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "warmup_steps": 1000,
+    "grad_accum_steps": 1,
+    "max_grad_norm": 1.0,
+    "log_every": 10,
+    "save_every": 1000,
+    "resume_from": null
+  },
+  "loss": {
+    "latent_mu_weight": 1.0,
+    "latent_logvar_weight": 0.1,
+    "recon_l1_weight": 1.0,
+    "recon_mse_weight": 0.1,
+    "teacher_recon_weight": 0.25,
+    "kl_weight": 1e-06
+  },
+  "runtime": {
+    "device": "cuda",
+    "use_amp": true,
+    "amp_dtype": "bfloat16",
+    "ddp_backend": "nccl"
+  }
+}
