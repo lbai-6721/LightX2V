@@ -32,6 +32,8 @@ classifiers = [
 
 dependencies = [
     "numpy",
+    "pandas",
+    "pyarrow",
     "scipy",
     "torch<=2.8.0",
     "torchvision<=0.23.0",
@@ -65,6 +67,7 @@ dependencies = [
     "redis==6.4.0",
     "tos",
     "decord",
+    "pyzmq",
     "av",
     "torchada>=0.1.10",
 ]

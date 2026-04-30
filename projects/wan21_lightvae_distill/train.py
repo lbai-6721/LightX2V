@@ -28,6 +28,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from dataset import DEFAULT_VIDEO_EXTENSIONS, LightVAEVideoDataset, collate_batch
+from metaworld_dataset import DEFAULT_METAWORLD_ROOT, MetaWorldFutureObsDataset, collate_metaworld_batch
 from modeling import build_student_model, build_teacher_model, kl_loss, parse_dtype, unwrap_model, vae_forward
 from pi_libero_dataset import DEFAULT_PI_LIBERO_ROOT, DEFAULT_CAMERA_KEYS, PILiberoFutureObsDataset, collate_pi_libero_batch
 
@@ -250,6 +251,20 @@ def build_dataset_and_collate(data_cfg: Dict[str, Any]):
             benchmark=data_cfg.get("benchmark"),
         )
         return dataset, collate_pi_libero_batch
+
+    if dataset_type == "metaworld_delay":
+        dataset = MetaWorldFutureObsDataset(
+            data_root=data_cfg.get("data_root", DEFAULT_METAWORLD_ROOT),
+            delay_min=int(data_cfg.get("delay_min", 5)),
+            delay_max=int(data_cfg.get("delay_max", 8)),
+            height=int(data_cfg.get("height", 256)),
+            width=int(data_cfg.get("width", 256)),
+            task_indices=data_cfg.get("task_indices"),
+            mode=data_cfg.get("mode", "train"),
+            val_ratio=float(data_cfg.get("val_ratio", 0.1)),
+            seed=int(data_cfg.get("split_seed", data_cfg.get("seed", 0))),
+        )
+        return dataset, collate_metaworld_batch
 
     raise ValueError(f"Unsupported dataset_type: {dataset_type}")
 

@@ -1,0 +1,58 @@
+{
+  "seed": 42,
+  "output_dir": "save_results/wan21_lightvae_distill_metaworld",
+  "model": {
+    "teacher_checkpoint": "/mnt/cpfs/yangboxue/vla/wm4vla/data/model/vae/Wan2.1_VAE.pth",
+    "student_init_checkpoint": "/mnt/cpfs/yangboxue/vla/wm4vla/data/model/vae/lightvaew2_1.pth",
+    "init_strategy": "slice_teacher",
+    "pruning_rate": 0.75,
+    "z_dim": 16,
+    "teacher_dtype": "bfloat16",
+    "student_dtype": "float32",
+    "export_dtype": "bfloat16",
+    "channels_last_3d": true
+  },
+  "data": {
+    "dataset_type": "metaworld_delay",
+    "data_root": "/mnt/cpfs/yangboxue/vla/wm4vla/data/dataset/lerobot/metaworld_mt50",
+    "delay_min": 5,
+    "delay_max": 8,
+    "height": 256,
+    "width": 256,
+    "mode": "train",
+    "val_ratio": 0.1,
+    "split_seed": 0,
+    "task_indices": null
+  },
+  "train": {
+    "batch_size": 16,
+    "num_workers": 2,
+    "total_steps": 50000,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.01,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "warmup_steps": 1000,
+    "grad_accum_steps": 1,
+    "max_grad_norm": 1.0,
+    "log_every": 10,
+    "save_every": 1000,
+    "resume_from": null
+  },
+  "loss": {
+    "latent_mu_weight": 1.0,
+    "latent_logvar_weight": 0.1,
+    "recon_l1_weight": 1.0,
+    "recon_mse_weight": 0.1,
+    "teacher_recon_weight": 0.25,
+    "kl_weight": 1e-06
+  },
+  "runtime": {
+    "device": "cuda",
+    "use_amp": true,
+    "amp_dtype": "bfloat16",
+    "ddp_backend": "nccl"
+  }
+}

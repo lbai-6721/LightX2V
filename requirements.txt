@@ -1,6 +1,8 @@
 packaging
 ninja
 numpy
+pandas
+pyarrow
 scipy
 torch<=2.8.0
 torchvision<=0.23.0
@@ -36,7 +38,7 @@ alibabacloud_dypnsapi20170525==1.2.2
 redis==6.4.0
 tos
 decord
-zmq
+pyzmq
 jsonschema
 pymongo
 modelscope

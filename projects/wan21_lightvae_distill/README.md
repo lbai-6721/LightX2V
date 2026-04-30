@@ -8,6 +8,15 @@ The implementation is intentionally minimal-intrusion:
 - It imports the existing Wan VAE implementation from `lightx2v`.
 - It does not modify the existing inference pipeline, runners, or configs.
 
+## env 
+
+```
+uv venv .venv
+uv pip install -v .
+uv pip install -r requirements.
+uv pip install -e .
+```
+
 ## What It Trains
 
 - Teacher: official `Wan2.1` VAE checkpoint, frozen.
@@ -19,9 +28,11 @@ The implementation is intentionally minimal-intrusion:
 - `train.py`: standalone training entrypoint.
 - `dataset.py`: video dataset loader for local manifests or directory scan.
 - `pi_libero_dataset.py`: PI Libero parquet loader with random delay sampling.
+- `metaworld_dataset.py`: MetaWorld LeRobot parquet loader with future-observation pseudo-videos.
 - `modeling.py`: teacher/student builders, Wan2.1 scale constants, and initialization helpers.
 - `config.example.json`: example training config.
 - `config.pi_libero.example.json`: example config for PI Libero future-observation training.
+- `config.metaworld.example.json`: example config for MetaWorld future-observation training.
 
 ## Dataset Format
 
@@ -76,6 +87,16 @@ python projects/wan21_lightvae_distill/train.py \
   --config projects/wan21_lightvae_distill/config.pi_libero.example.json
 ```
 
+For MetaWorld LeRobot parquet data:
+
+```bash
+  cd /mnt/cpfs/yangboxue/vla/wm4vla/LightX2V
+  export CUDA_VISIBLE_DEVICES=4,5,6,7
+
+  .venv/bin/torchrun --nproc_per_node=4 projects/wan21_lightvae_distill/train.py \
+    --config projects/wan21_lightvae_distill/config.metaworld.example.json
+```
+
 ## PI Libero Delay Mode
 
 Set:
@@ -105,6 +126,28 @@ If you mean something stricter than that, namely:
 
 that is a different predictive model setup, not a standard LightVAE distillation path.
 The current implementation keeps the checkpoint compatible with the repository's existing LightVAE inference path.
+
+## MetaWorld Delay Mode
+
+Set:
+
+- `data.dataset_type = "metaworld_delay"`
+- `data.data_root = "/mnt/cpfs/yangboxue/vla/wm4vla/data/dataset/lerobot/metaworld_mt50"`
+- `data.delay_min = 5`
+- `data.delay_max = 8`
+
+This loader follows the MetaWorld world-model adapter's single-camera layout:
+
+1. Read `observation.image` from LeRobot parquet files under `data/chunk-*/*.parquet`.
+2. Sample a start timestep `t`.
+3. Sample `delay ~ Uniform{delay_min, ..., delay_max}`.
+4. Build the 5-frame pseudo-video:
+
+```text
+[obs_t, obs_{t+delay}, obs_{t+delay}, obs_{t+delay}, obs_{t+delay}]
+```
+
+Use `task_indices` to train on a task subset, for example `[0, 1, 2]`. The default keeps all tasks.
 
 ## Initialization Strategy
 
